@@ -29,6 +29,8 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font:13px/1.
 #ctl :focus-visible{outline:2px solid #7cc4ff;outline-offset:1px}
 #key{right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);font-size:11px;color:var(--dim);display:flex;gap:9px;align-items:center;padding:8px 11px}
 #key b{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+#ctog{width:100%;text-align:left;font-weight:600}
+#ctl.c{width:auto}#ctl.c>*:not(#ctog){display:none!important}
 #time{bottom:calc(env(safe-area-inset-bottom,0px) + 12px);left:262px;right:300px;display:grid;gap:8px}
 #time .row{display:flex;gap:8px;align-items:center;justify-content:space-between}
 #time input[type=range]{flex:1;min-width:0}
@@ -42,6 +44,7 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font:13px/1.
 <div class="panel" id="head"><h1>Solar neighborhood</h1><p>The nearest stars in the galactic frame. Distances in light-years; star sizes are exaggerated.</p></div>
 <div class="panel" id="info"></div>
 <div class="panel" id="ctl">
+<button id="ctog" aria-expanded="true">Controls ▾</button>
 <label><input type="checkbox" id="stems" checked> Height lines to galactic plane</label>
 <label><input type="checkbox" id="rings" checked> Distance rings</label>
 <label><input type="checkbox" id="ecl"> Show full ecliptic ring</label>
@@ -171,6 +174,8 @@ $('tl').addEventListener('input',e=>{tm=+e.target.value;update()});
 $('play').addEventListener('click',()=>{playing=!playing;$('play').textContent=playing?'Pause':'Play'});
 $('rate').addEventListener('input',e=>{rate=+e.target.value});
 $('now').addEventListener('click',()=>{tm=0;$('tl').value=0;update()});
+$('ctog').addEventListener('click',()=>{const c=$('ctl').classList.toggle('c');$('ctog').setAttribute('aria-expanded',String(!c));$('ctog').textContent=c?'Controls ▸':'Controls ▾'});
+if(innerWidth<=640)$('ctog').click();
 // focus line + marker
 const fl=line([new THREE.Vector3(),new THREE.Vector3(0,0,.01)],lineMat(0x9fe0ff,.9));fl.visible=false;
 const mk=new THREE.Sprite(new THREE.SpriteMaterial({map:ringT,transparent:true,depthTest:false}));mk.scale.setScalar(1.3);mk.visible=false;scene.add(mk);
