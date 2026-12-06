@@ -37,10 +37,12 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font:13px/1.
 #time select,#time button{background:#16203a;color:var(--fg);border:1px solid var(--edge);border-radius:6px;padding:4px 10px;font:inherit;cursor:pointer}
 #time button:hover{background:#1e2c52}#time :focus-visible{outline:2px solid #7cc4ff;outline-offset:1px}
 #tv{font-variant-numeric:tabular-nums}
+body.st #head,body.st #key,body.st #info{display:none!important}
+#sdiv{position:fixed;top:0;bottom:0;left:50%;width:1px;background:rgba(255,255,255,.18);pointer-events:none;display:none}body.st #sdiv{display:block}
 @media(max-width:900px){#key{display:none}#time{right:12px}}
 @media(max-width:640px){#head p{display:none}#info{top:calc(env(safe-area-inset-top,0px) + 64px);left:12px;right:12px;width:auto}#ctl{width:auto;right:12px;grid-template-columns:1fr 1fr;bottom:calc(env(safe-area-inset-bottom,0px) + 118px)}#ctl .row{grid-column:1/-1}#time{left:12px}}
 </style></head><body>
-<canvas id="c"></canvas><div id="labels"></div>
+<canvas id="c"></canvas><div id="labels"></div><div id="sdiv"></div>
 <div class="panel" id="head"><h1>Solar neighborhood</h1><p>The nearest stars in the galactic frame. Distances in light-years; star sizes are exaggerated.</p></div>
 <div class="panel" id="info"></div>
 <div class="panel" id="ctl">
@@ -57,6 +59,9 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font:13px/1.
 <div class="row"><span>Fade out</span><input type="range" id="far" min="10" max="80" step="1" value="45"><span id="fv">45 ly</span></div>
 <div class="row"><span>Labels</span><select id="lab"><option value="12">Within 12 ly</option><option value="99">All stars</option><option value="0">Sun only</option></select></div>
 <div class="row"><span>Range</span><input type="range" id="rng" min="8" max="26" step="1" value="26"><span id="rv">26 ly</span></div>
+<label><input type="checkbox" id="st"> Stereoscopic side-by-side</label>
+<div class="row" id="s1"><button id="sx" aria-pressed="false">Parallel view</button></div>
+<div class="row" id="s2"><span>Depth</span><input type="range" id="sep" min="1" max="10" step=".5" value="4"><span id="sepv">4%</span></div>
 <div class="row"><button data-v="home">Oblique</button><button data-v="edge">Edge-on</button><button data-v="top">Top-down</button></div>
 </div>
 <div class="panel" id="time"><div class="row"><button id="play">Play</button><input type="range" id="tl" min="-100000" max="100000" step="100" value="0" aria-label="Time"><button id="now">Now</button></div><div class="row"><span id="tv">AD 2026</span><select id="rate" aria-label="Time rate"><option value="1000">1,000 yr/s</option><option value="5000" selected>5,000 yr/s</option><option value="20000">20,000 yr/s</option><option value="50000">50,000 yr/s</option></select></div></div>
@@ -187,6 +192,7 @@ function apply(){
  stars.forEach(s=>{const v=s.d<=m;s.mesh.visible=s.halo.visible=v;s.stem.visible=s.foot.visible=v&&$('stems').checked;s.lb.show=v&&(s.d<=lim||s===sel||s===hov)});
  const top=Math.ceil(m/5)*5;rings.forEach(o=>{o.l.visible=o.lb.show=$('rings').checked&&o.r<=top});
  eclRing.visible=$('ecl').checked;spin=$('spd').value*D;
+ {const s=$('st').checked;if(s!==st){st=s;document.body.classList.toggle('st',s);resize()}cross=$('sx').dataset.c==='1';$('sx').textContent=cross?'Cross-eyed view':'Parallel view';$('sx').setAttribute('aria-pressed',String(cross));$('s1').style.display=$('s2').style.display=s?'':'none';$('sepv').textContent=$('sep').value+'%'}
  fadeOn=$('fade').checked;ctl.enablePan=!fadeOn;ctl.minDistance=fadeOn?+$('cd').value:3;ctl.maxDistance=fadeOn?+$('cd').value:120;if(fadeOn)ctl.target.set(0,0,0);
  $('cdv').textContent=$('cd').value+' ly';$('fv').textContent=$('far').value+' ly';$('cd').parentNode.style.display=$('far').parentNode.style.display=fadeOn?'':'none';$('sv').textContent=$('spd').value+'°/s';
  if(m!==clipM){clipM=m;clipTraj(m)}stars.forEach(s=>{if(s.traj)s.traj.visible=$('traj').checked&&s.trajOK});vis.forEach(o=>{o.ln.visible=o.m.visible=o.lb.show=$('vis').checked});
@@ -197,9 +203,10 @@ function apply(){
   info.innerHTML=`<h2>${f.name}</h2><div class="t">${f.type}</div><dl><dt>Distance</dt><dd>${f.d.toFixed(2)} ly (${(f.d/3.26156).toFixed(2)} pc)</dd><dt>Galactic l / b</dt><dd>${f.l.toFixed(1)}° / ${f.b.toFixed(1)}°</dd><dt>${h>=0?'Above':'Below'} the plane</dt><dd>${Math.abs(h).toFixed(2)} ly</dd><dt>Right ascension</dt><dd>${hh}h ${String(mm).padStart(2,'0')}m</dd><dt>Declination</dt><dd>${f.dec>0?'+':'−'}${Math.abs(f.dec).toFixed(1)}°</dd><dt>Speed vs Sun</dt><dd>${f.vel?(f.vel.length()/3.336e-6).toFixed(0)+' km/s':'no motion data'}</dd></dl>`}
  else info.style.display='none';
 }
-['stems','rings','ecl','spin','lab','rng','traj','vis','spd','fade','cd','far'].forEach(i=>$(i).addEventListener('input',apply));
+['stems','rings','ecl','spin','lab','rng','traj','vis','spd','fade','cd','far','st','sep'].forEach(i=>$(i).addEventListener('input',apply));
 document.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',()=>view(b.dataset.v)));
-function pick(x,y,r){let best=null,bd=r*r;const v=new THREE.Vector3(),w=innerWidth/2,h=innerHeight/2;
+$('sx').addEventListener('click',()=>{$('sx').dataset.c=$('sx').dataset.c==='1'?'0':'1';apply()});
+function pick(x,y,r){let best=null,bd=r*r;const v=new THREE.Vector3(),w=st?innerWidth/4:innerWidth/2,h=innerHeight/2;if(st)x%=innerWidth/2;
  stars.forEach(s=>{if(!s.mesh.visible)return;v.copy(s.pos).project(cam);if(v.z>1)return;const dx=(v.x+1)*w-x,dy=(1-v.y)*h-y,q=dx*dx+dy*dy;if(q<bd){bd=q;best=s}});return best}
 let down=null;
 cv.addEventListener('pointermove',e=>{if(e.buttons)return;const s=pick(e.clientX,e.clientY,16);if(s!==hov){hov=s;apply()}});
@@ -208,7 +215,15 @@ addEventListener('pointerup',e=>{if(!down)return;const mv=Math.hypot(e.clientX-d
  if(mv>5){if($('spin').checked&&Math.abs(azVel)>.03){$('spd').value=Math.round(Math.max(-.7,Math.min(.7,azVel))/D);apply()}return}
  if(e.target!==cv)return;const s=pick(e.clientX,e.clientY,e.pointerType==='touch'?28:18);sel=s;hov=e.pointerType==='touch'?null:s;apply()});
 cv.addEventListener('pointerleave',()=>{if(hov){hov=null;apply()}});
-function resize(){ren.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+const stereo=new THREE.StereoCamera();stereo.aspect=1;
+let st=false,cross=false;
+function resize(){ren.setSize(innerWidth,innerHeight,false);cam.aspect=(st?innerWidth/2:innerWidth)/innerHeight;cam.updateProjectionMatrix()}
+// stereo labels: a second copy per label, projected through each eye
+function stLabel(l){if(!l.el2){l.el2=l.el.cloneNode(true);LB.appendChild(l.el2)}
+ const hh=l.el.innerHTML;if(l.h!==hh){l.h=hh;l.el2.innerHTML=hh}l.el2.style.opacity=l.el.style.opacity;
+ [l.el,l.el2].forEach((e,k)=>{v3.copy(l.pos).project(k?stereo.cameraR:stereo.cameraL);
+  if(v3.z>1||Math.abs(v3.x)>1){e.style.display='none';return}e.style.display='block';
+  e.style.transform=`translate(${(v3.x+1)*innerWidth/4+(cross?1-k:k)*innerWidth/2+8}px,${(1-v3.y)*innerHeight/2-7+(l.dy||0)}px)`})}
 addEventListener('resize',resize);resize();update();
 const v3=new THREE.Vector3();
 let last=performance.now();
@@ -216,8 +231,11 @@ let last=performance.now();
  if(dragging){const a=Math.atan2(cam.position.y,cam.position.x);if(azPrev!==null&&dt>0){let da=a-azPrev;da=Math.atan2(Math.sin(da),Math.cos(da));azVel=azVel*.6+da/dt*.4}azPrev=a}
  else if($('spin').checked)cam.position.applyAxisAngle(ZA,spin*dt);
  if(playing){tm+=rate*dt;if(tm>TMAX)tm-=2*TMAX;$('tl').value=tm;update()}
- ctl.update();{const fr=+$('far').value;stars.forEach(s=>fadeStar(s,fadeOn?Math.max(0,1-cam.position.distanceTo(s.pos)/fr):1))}ren.render(scene,cam);
+ ctl.update();{const fr=+$('far').value;stars.forEach(s=>fadeStar(s,fadeOn?Math.max(0,1-cam.position.distanceTo(s.pos)/fr):1))}if(st){cam.updateMatrixWorld();cam.focus=cam.position.distanceTo(ctl.target);stereo.eyeSep=cam.focus*$('sep').value/100;stereo.update(cam);
+  const hw=innerWidth/2,H=innerHeight;ren.setScissorTest(true);
+  [stereo.cameraL,stereo.cameraR].forEach((c,k)=>{const x=(cross?1-k:k)*hw;ren.setViewport(x,0,hw,H);ren.setScissor(x,0,hw,H);ren.render(scene,c)})}
+ else{ren.setScissorTest(false);ren.setViewport(0,0,innerWidth,innerHeight);ren.render(scene,cam)}
  const w=innerWidth/2,h=innerHeight/2;
- labels.forEach(l=>{if(!l.show){l.el.style.display='none';return}v3.copy(l.pos).project(cam);
+ labels.forEach(l=>{if(l.el2&&!st)l.el2.style.display='none';if(!l.show){l.el.style.display='none';if(l.el2)l.el2.style.display='none';return}if(st){stLabel(l);return}v3.copy(l.pos).project(cam);
   if(v3.z>1){l.el.style.display='none';return}l.el.style.display='block';l.el.style.transform=`translate(${(v3.x+1)*w+8}px,${(1-v3.y)*h-7+(l.dy||0)}px)`})})();
 </script></body></html>
