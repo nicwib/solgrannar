@@ -59,6 +59,8 @@ body.st #head,body.st #key,body.st #info{display:none!important}
 <div class="row"><span>Fade out</span><input type="range" id="far" min="10" max="80" step="1" value="45"><span id="fv">45 ly</span></div>
 <div class="row"><span>Labels</span><select id="lab"><option value="12">Within 12 ly</option><option value="99">All stars</option><option value="0">Sun only</option></select></div>
 <div class="row"><span>Range</span><input type="range" id="rng" min="8" max="26" step="1" value="26"><span id="rv">26 ly</span></div>
+<div class="row"><span>Luminosity</span><select id="lm"><option value="classic">Classic</option><option value="prop">Proportional</option><option value="log">Logarithmic</option></select></div>
+<div class="row" id="gr" style="display:none"><span>Gain</span><input type="range" id="gain" min="-2" max="3" step=".1" value="0"><span id="gv">×1.0</span></div>
 <label><input type="checkbox" id="st"> Stereoscopic side-by-side</label>
 <div class="row" id="s1"><button id="sx" aria-pressed="false">Parallel view</button></div>
 <div class="row" id="s2"><span>Depth</span><input type="range" id="sep" min="1" max="10" step=".5" value="4"><span id="sepv">4%</span></div>
@@ -195,15 +197,16 @@ function apply(){
  {const s=$('st').checked;if(s!==st){st=s;document.body.classList.toggle('st',s);resize()}cross=$('sx').dataset.c==='1';$('sx').textContent=cross?'Cross-eyed view':'Parallel view';$('sx').setAttribute('aria-pressed',String(cross));$('s1').style.display=$('s2').style.display=s?'':'none';$('sepv').textContent=$('sep').value+'%'}
  fadeOn=$('fade').checked;ctl.enablePan=!fadeOn;ctl.minDistance=fadeOn?+$('cd').value:3;ctl.maxDistance=fadeOn?+$('cd').value:120;if(fadeOn)ctl.target.set(0,0,0);
  $('cdv').textContent=$('cd').value+' ly';$('fv').textContent=$('far').value+' ly';$('cd').parentNode.style.display=$('far').parentNode.style.display=fadeOn?'':'none';$('sv').textContent=$('spd').value+'°/s';
+ {const m=$('lm').value;if(m!==lmode){lmode=m;stars.forEach(s=>{s.fa=undefined;fadeStar(s,1)});sunReset()}$('gr').style.display=m==='classic'?'none':'';$('gv').textContent='×'+Math.pow(10,+$('gain').value).toPrecision(2);if(m!=='classic')$('far').parentNode.style.display='none'}
  if(m!==clipM){clipM=m;clipTraj(m)}stars.forEach(s=>{if(s.traj)s.traj.visible=$('traj').checked&&s.trajOK});vis.forEach(o=>{o.ln.visible=o.m.visible=o.lb.show=$('vis').checked});
  const f=hov||sel;fl.visible=mk.visible=dl.show=!!f;
  if(f){fl.geometry.setFromPoints([new THREE.Vector3(),f.pos]);mk.position.copy(f.pos);dl.pos=f.pos.clone().multiplyScalar(.5);dl.el.textContent=f.d.toFixed(2)+' ly';
   const h=f.pos.z,ra=f.ra,hh=Math.floor(ra),mm=Math.round((ra-hh)*60);
   info.style.display='block';
-  info.innerHTML=`<h2>${f.name}</h2><div class="t">${f.type}</div><dl><dt>Distance</dt><dd>${f.d.toFixed(2)} ly (${(f.d/3.26156).toFixed(2)} pc)</dd><dt>Galactic l / b</dt><dd>${f.l.toFixed(1)}° / ${f.b.toFixed(1)}°</dd><dt>${h>=0?'Above':'Below'} the plane</dt><dd>${Math.abs(h).toFixed(2)} ly</dd><dt>Right ascension</dt><dd>${hh}h ${String(mm).padStart(2,'0')}m</dd><dt>Declination</dt><dd>${f.dec>0?'+':'−'}${Math.abs(f.dec).toFixed(1)}°</dd><dt>Speed vs Sun</dt><dd>${f.vel?(f.vel.length()/3.336e-6).toFixed(0)+' km/s':'no motion data'}</dd></dl>`}
+  info.innerHTML=`<h2>${f.name}</h2><div class="t">${f.type}</div><dl><dt>Distance</dt><dd>${f.d.toFixed(2)} ly (${(f.d/3.26156).toFixed(2)} pc)</dd><dt>Galactic l / b</dt><dd>${f.l.toFixed(1)}° / ${f.b.toFixed(1)}°</dd><dt>${h>=0?'Above':'Below'} the plane</dt><dd>${Math.abs(h).toFixed(2)} ly</dd><dt>Right ascension</dt><dd>${hh}h ${String(mm).padStart(2,'0')}m</dd><dt>Declination</dt><dd>${f.dec>0?'+':'−'}${Math.abs(f.dec).toFixed(1)}°</dd><dt>Luminosity</dt><dd>${f.L<.01?f.L.toExponential(1):f.L.toPrecision(2)} L☉</dd><dt>Speed vs Sun</dt><dd>${f.vel?(f.vel.length()/3.336e-6).toFixed(0)+' km/s':'no motion data'}</dd></dl>`}
  else info.style.display='none';
 }
-['stems','rings','ecl','spin','lab','rng','traj','vis','spd','fade','cd','far','st','sep'].forEach(i=>$(i).addEventListener('input',apply));
+['stems','rings','ecl','spin','lab','rng','traj','vis','spd','fade','cd','far','st','sep','lm','gain'].forEach(i=>$(i).addEventListener('input',apply));
 document.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',()=>view(b.dataset.v)));
 $('sx').addEventListener('click',()=>{$('sx').dataset.c=$('sx').dataset.c==='1'?'0':'1';apply()});
 function pick(x,y,r){let best=null,bd=r*r;const v=new THREE.Vector3(),w=st?innerWidth/4:innerWidth/2,h=innerHeight/2;if(st)x%=innerWidth/2;
@@ -216,6 +219,19 @@ addEventListener('pointerup',e=>{if(!down)return;const mv=Math.hypot(e.clientX-d
  if(e.target!==cv)return;const s=pick(e.clientX,e.clientY,e.pointerType==='touch'?28:18);sel=s;hov=e.pointerType==='touch'?null:s;apply()});
 cv.addEventListener('pointerleave',()=>{if(hov){hov=null;apply()}});
 const stereo=new THREE.StereoCamera();stereo.aspect=1;
+// luminosity modes. Bolometric luminosity in solar units (approximate, combined for multiples), in DATA order
+const LUM=[.0017,2,.0035,.00002,.001,.026,25.4,.0015,.0038,.0018,.34,.037,.0036,.0016,.24,6.9,.0068,.008,.00014,.52,.22,.0017,.0022,.003,.00073,.012,.07,.0045,.0011,.0016,.00017,.019,.0004,.0017,.022,.00014,.014,.00012,.0003,.6,10.6,.44,1.3,.72,1.2,3.5,47,16.6];
+stars.forEach((s,i)=>{s.L=LUM[i];s.r0=s.mesh.geometry.parameters.radius});
+const sunV={mesh:sunM,halo:sunH,pos:new THREE.Vector3(),L:1,r0:.3,c0:sunM.material.color.clone()};
+// visual luminosity V = (halo diameter/S1)^2 * brightness; V=1 is a 30 px, full-brightness glow
+const S1=30,SMIN=4,SMAX=200,D0=30,LO=-5,HI=1.7,VLO=.01,VHI=4;let lmode='classic';
+function sunReset(){sunM.scale.setScalar(1);sunM.material.color.copy(sunV.c0);sunH.scale.set(3.2,3.2,1);sunH.material.opacity=1}
+function lumAll(){const g=Math.pow(10,+$('gain').value),k=2*Math.tan(cam.fov*D/2)/innerHeight;
+ const one=o=>{const d=Math.max(cam.position.distanceTo(o.pos),.5);let L=o.L*g;if(fadeOn)L*=(D0/d)*(D0/d);
+  const V=lmode==='prop'?L:VLO+(VHI-VLO)*Math.min(1,Math.max(0,(Math.log10(L)-LO)/(HI-LO)));
+  const sp=Math.min(SMAX,Math.max(SMIN,S1*Math.sqrt(V))),b=Math.min(1,V*(S1/sp)*(S1/sp)),hd=sp*k*d;
+  o.mesh.scale.setScalar(hd/(9*o.r0));o.mesh.material.color.copy(o.c0).multiplyScalar(b);o.halo.scale.setScalar(hd);o.halo.material.opacity=b};
+ stars.forEach(one);one(sunV)}
 let st=false,cross=false;
 function resize(){ren.setSize(innerWidth,innerHeight,false);cam.aspect=(st?innerWidth/2:innerWidth)/innerHeight;cam.updateProjectionMatrix()}
 // stereo labels: a second copy per label, projected through each eye
@@ -231,7 +247,7 @@ let last=performance.now();
  if(dragging){const a=Math.atan2(cam.position.y,cam.position.x);if(azPrev!==null&&dt>0){let da=a-azPrev;da=Math.atan2(Math.sin(da),Math.cos(da));azVel=azVel*.6+da/dt*.4}azPrev=a}
  else if($('spin').checked)cam.position.applyAxisAngle(ZA,spin*dt);
  if(playing){tm+=rate*dt;if(tm>TMAX)tm-=2*TMAX;$('tl').value=tm;update()}
- ctl.update();{const fr=+$('far').value;stars.forEach(s=>fadeStar(s,fadeOn?Math.max(0,1-cam.position.distanceTo(s.pos)/fr):1))}if(st){cam.updateMatrixWorld();cam.focus=cam.position.distanceTo(ctl.target);stereo.eyeSep=cam.focus*$('sep').value/100;stereo.update(cam);
+ ctl.update();if(lmode==='classic'){const fr=+$('far').value;stars.forEach(s=>fadeStar(s,fadeOn?Math.max(0,1-cam.position.distanceTo(s.pos)/fr):1))}else lumAll();if(st){cam.updateMatrixWorld();cam.focus=cam.position.distanceTo(ctl.target);stereo.eyeSep=cam.focus*$('sep').value/100;stereo.update(cam);
   const hw=innerWidth/2,H=innerHeight;ren.setScissorTest(true);
   [stereo.cameraL,stereo.cameraR].forEach((c,k)=>{const x=(cross?1-k:k)*hw;ren.setViewport(x,0,hw,H);ren.setScissor(x,0,hw,H);ren.render(scene,c)})}
  else{ren.setScissorTest(false);ren.setViewport(0,0,innerWidth,innerHeight);ren.render(scene,cam)}
